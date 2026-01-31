@@ -1,65 +1,129 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useState } from 'react';
+
+interface Message {
+  role: 'user' | 'ai';
+  content: string;
+}
+
+export default function ChatPage() {
+  const [input, setInput] = useState<string>('');
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  const sendMessage = async (): Promise<void> => {
+    if (!input.trim() || isLoading) return;
+
+    const userMsg: Message = { role: 'user', content: input };
+    setMessages((prev) => [...prev, userMsg]);
+    setInput('');
+    setIsLoading(true);
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: input }),
+      });
+      
+      const data = await res.json();
+      if (data.text) {
+        setMessages((prev) => [...prev, { role: 'ai', content: data.text }]);
+      } else {
+        throw new Error(data.error || "Unknown error");
+      }
+    } catch (error) {
+      setMessages((prev) => [
+        ...prev, 
+        { role: 'ai', content: "Sorry, I encountered an error. Please try again." }
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen flex flex-col text-white">
+      
+      {/* 1. NAVIGATION BAR */}
+      <nav className="fixed top-0 w-full z-50 bg-white/10 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+          <div className="text-xl font-bold tracking-tighter italic">Cbot<span className="text-purple-400">.AI</span></div>
+          <div className="hidden md:flex gap-8 text-[12px] uppercase tracking-widest font-bold">
+            <a href="#" className="hover:text-purple-400 transition-colors">Home</a>
+            <a href="#" className="hover:text-purple-400 transition-colors">Services</a>
+            <a href="#" className="hover:text-purple-400 transition-colors">Contact Us</a>
+          </div>
+          <button className="bg-white text-indigo-900 px-5 py-1.5 rounded-full text-xs font-bold hover:scale-105 transition-transform">
+            Login
+          </button>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+      </nav>
+
+      {/* 2. CENTER CONTENT (AI ASSISTANT) */}
+      <main className="flex-grow flex items-center justify-center pt-24 pb-12 px-4">
+        <div className="w-full max-w-2xl bg-white/10 backdrop-blur-2xl rounded-3xl border border-white/20 shadow-2xl flex flex-col overflow-hidden">
+          
+          {/* AI Header */}
+          <div className="p-6 border-b border-white/10 bg-white/5">
+            <h2 className="text-xl font-semibold">AI Assistant</h2>
+            <p className="text-white/50 text-xs">How can I help you today?</p>
+          </div>
+          
+          {/* Chat Messages Area */}
+          <div className="h-[400px] overflow-y-auto p-6 flex flex-col gap-4 scrollbar-hide">
+            {messages.length === 0 && (
+              <div className="h-full flex items-center justify-center text-white/20 italic">
+                Type a message to start...
+              </div>
+            )}
+            {messages.map((m, i) => (
+              <div 
+                key={i} 
+                className={`p-4 rounded-2xl max-w-[85%] text-sm animate-in fade-in slide-in-from-bottom-2 ${
+                  m.role === 'user' 
+                    ? 'bg-indigo-600 self-end shadow-lg' 
+                    : 'bg-white/10 border border-white/10 self-start'
+                }`}
+              >
+                <p className="whitespace-pre-wrap">{m.content}</p>
+              </div>
+            ))}
+            {isLoading && <div className="text-white/40 animate-pulse text-xs">AI is generating...</div>}
+          </div>
+          
+
+          {/* Input Box */}
+          <div className="p-4 bg-black/20 flex gap-3">
+            <input 
+              className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm outline-none focus:border-white/40 transition-all placeholder:text-white/20" 
+              value={input} 
+              placeholder="Ask anything..."
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <button 
+              className="bg-white text-indigo-900 font-bold px-6 py-2 rounded-xl hover:bg-white/90 disabled:opacity-50 transition-all"
+              onClick={sendMessage}
+              disabled={isLoading}
+            >
+              {isLoading ? '...' : 'Send'}
+            </button>
+          </div>
         </div>
       </main>
+
+      {/* 3. FOOTER */}
+      <footer className="w-full py-8 border-t border-white/10 bg-black/10 text-center">
+        <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-4 text-white/40 text-[11px] uppercase tracking-widest">
+          <p>© 2026 Cbot.AI. All rights reserved.</p>
+          <div className="flex gap-8">
+            <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
+            <a href="#" className="hover:text-white transition-colors">Terms of Service</a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
